@@ -497,8 +497,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
           <p style="color:var(--soft);margin-top:14px">Powers the deals section on the home page of Best Buy's app and website, personalised for each visitor ID or user token. A FastAPI service on GKE pulls user features and precomputed embeddings in parallel, retrieves candidates with Vertex AI Vector Search, and re-ranks them with a deep learning model. I optimised, deployed and run it in production.</p>
         </div>
         <div>
-          <div class="kpis k3"><div class="kpi"><b>1,000+</b><span>rps at peak</span></div><div class="kpi"><b>&lt;500ms</b><span>p95 latency</span></div><div class="kpi"><b>5</b><span>CPU pods on GKE</span></div></div>
-          <div class="dec"><b>Key decisions</b><p>Precompute embeddings in batch every 30 minutes and pull them with parallel async calls. Retrieve candidates, then re-rank. Fall back to default deals on any failure. Ship through Cloud Build and Argo CD.</p></div>
+          <div class="kpis k3"><div class="kpi"><b>1,000+</b><span>rps at peak</span></div><div class="kpi"><b>&lt;500ms</b><span>p95 latency</span></div><div class="kpi"><b>~100</b><span>pods at peak</span></div></div>
+          <div class="dec"><b>Key decisions</b><p>Precompute embeddings in batch every 30 minutes and pull them with parallel async calls. Retrieve candidates, then re-rank. Scale out aggressively at 30% CPU. Fall back to default deals on any failure.</p></div>
           <button class="more" type="button" data-cs="deals">Read the full case study <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </div>
       </div>
@@ -744,7 +744,7 @@ const archSVG=()=>{
  o+=`<rect class="card" x="32" y="194" width="120" height="84" rx="14"/>${I("phone",92,222)}<text class="t" x="92" y="262" text-anchor="middle">App</text>`;
  o+=`<rect class="card" x="32" y="292" width="120" height="84" rx="14"/>${I("web",92,320)}<text class="t" x="92" y="360" text-anchor="middle">Website</text>`;
  o+=`<text class="s" x="22" y="136">visitor ID / token →</text><text class="s" x="22" y="430">← personalised deals</text>`;
- o+=`<rect class="zone" x="198" y="16" width="496" height="510" rx="26" style="fill:color-mix(in srgb,var(--lav) 60%,transparent)"/>${I("helm",230,34)}<text class="z" x="250" y="38">GKE CLUSTER · 5 PODS × 1 vCPU</text>`;
+ o+=`<rect class="zone" x="198" y="16" width="496" height="510" rx="26" style="fill:color-mix(in srgb,var(--lav) 60%,transparent)"/>${I("helm",230,34)}<text class="z" x="250" y="38">GKE · HPA 5–200 PODS · 30% CPU</text>`;
  o+=`<rect x="222" y="52" width="448" height="62" rx="16" style="fill:var(--rose)" stroke="var(--edge)"/><text class="t" x="244" y="79">POST /v1/predict</text><text class="s" x="244" y="99">FastAPI · p95 &lt; 500 ms · queue → predict</text>`;
  o+=`<path class="link" d="M${sx+sw/2} 114V${Y(0)-4}" marker-end="url(#ah2)"/>`;
  for(let i=0;i<3;i++)o+=`<path class="link" d="M${sx+sw/2} ${Y(i)+sh}V${Y(i+1)-4}" marker-end="url(#ah2)"/>`;
@@ -834,11 +834,11 @@ const CS={
   meta:[["Company","Best Buy"],["Period","2025 – now"],["Role","API optimisation, deployment, support, monitoring"],["Stack","FastAPI · GKE · Vertex AI Vector Search & Feature Store · Argo CD"]],
   ctx:"The home page of Best Buy's app and website has a deals section, personalised for each visitor ID or user token. Recommendations come from a two-tower model trained by the data science team and retrained ad hoc. The serving API has to stay fast at peak-season traffic.",
   req:["Personalised per visitor ID or user token","One API for both app and website","p95 latency under 500 ms","Over 1,000 requests per second at peak season"],
-  ch:["Keeping p95 latency under 500 ms at peak traffic","A CPU-bound endpoint on small pods: 1 vCPU each, memory steady at about half of 3 GB","Several feature and embedding lookups on every request"],
-  dec:["Precompute customer and recently viewed embeddings in batch every 30 minutes","Pull user features and both embeddings with parallel async calls","Retrieve candidates from Vertex AI Vector Search (about 45k items), then re-rank with a deep learning model","Return default deals whenever a lookup or retrieval fails","Map SKUs to BSINs before responding","Deploy with Cloud Build and Argo CD (GitOps)"],
-  impl:["Optimised the FastAPI serving API to keep p95 under 500 ms","Load-tested it with my own Rust load-testing tool, ahead of peak season","Deployed it on GKE through Cloud Build and Argo CD","Set up monitoring with OpenTelemetry, Grafana and Cloud Monitoring, and support it in production"],
-  rel:["Default deals returned if any dependency fails","OpenTelemetry traces with Grafana and Cloud Monitoring dashboards","5 pods on GKE with 1 vCPU and 3 GB memory each"],
-  res:[["1,000+","requests per second at peak"],["< 500 ms","p95 latency"],["~45k","items in the vector index"],["30 min","embedding refresh"]]},
+  ch:["Keeping p95 latency under 500 ms at peak traffic","A CPU-bound endpoint on small pods (1 vCPU, 3 GB each, memory steady at about half), so throughput comes from scaling out","Several feature and embedding lookups on every request"],
+  dec:["Precompute customer and recently viewed embeddings in batch every 30 minutes","Pull user features and both embeddings with parallel async calls","Retrieve candidates from Vertex AI Vector Search (about 45k items), then re-rank with a deep learning model","Return default deals whenever a lookup or retrieval fails","Map SKUs to BSINs before responding","Aggressive horizontal pod autoscaling: target 30% CPU, from 5 to 200 pods","Deploy with Cloud Build and Argo CD (GitOps)"],
+  impl:["Optimised the FastAPI serving API to keep p95 under 500 ms","Load-tested it with my own Rust load-testing tool, ahead of peak season","Deployed it on GKE through Cloud Build and Argo CD, with HPA tuned to scale out at 30% CPU","Set up monitoring with OpenTelemetry, Grafana and Cloud Monitoring, and support it in production"],
+  rel:["Default deals returned if any dependency fails","OpenTelemetry traces with Grafana and Cloud Monitoring dashboards","Horizontal Pod Autoscaler: 5 pods minimum, 200 maximum, scaling at 30% CPU; reached about 100 pods at 1,000 requests per second"],
+  res:[["1,000+","requests per second at peak"],["< 500 ms","p95 latency"],["~100","pods at 1,000 rps (5–200 HPA)"],["~45k","items in the vector index"]]},
  support:{k:"Best Buy · 2025–now",tone:"rose",h:"LLM classification for customer support",l:"Gemini-based classification with a self-hosted SLM fallback.",
   meta:[["Company","Best Buy"],["Period","2025 – now"],["Role","Classification system and SLM backup"],["Stack","PII API · Gemini · vLLM · NVIDIA L4"]],
   ctx:"Customer queries arrive as free text from support channels, 50–60 thousand a day. Each needs its intent, brand, product and damage type identified before it can be handled, and customer personal information must not reach the model.",
