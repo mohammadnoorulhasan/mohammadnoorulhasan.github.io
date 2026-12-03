@@ -410,17 +410,17 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
 
 <section id="featured" style="padding-top:0">
   <div class="wrap">
-    <article class="card feat rose">
+    <article class="card feat sage">
       <div class="intro">
         <span class="lbl">Featured case study · Best Buy</span>
-        <h2>LLM classification for customer <em>support</em></h2>
-        <p>Free-text customer queries arrive from support channels. A PII API strips personal information first, then four focused Gemini calls extract intent, brand, product and damage type, with a self-hosted small language model standing by as the fallback when Gemini takes longer than 4 seconds.</p>
-        <div class="kpis"><div class="kpi"><b>50–60k</b><span>queries a day</span></div><div class="kpi"><b>5 RPS</b><span>per L4 GPU, SLM backup</span></div></div>
-        <div class="dec"><b>Key decisions</b><p>Redact PII before any model sees the query. Use one focused call per field instead of one combined prompt. If Gemini doesn't respond within 4 seconds, the request falls back to a self-hosted SLM on vLLM, so classification never stalls.</p></div>
-        <button class="more" type="button" data-cs="support">Read the full case study <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <h2>Real-time deals <em>recommender</em></h2>
+        <p>Every visitor to Best Buy's app and website sees deals chosen for them. A serving API on GKE takes the visitor ID, retrieves relevant deals with vector search, looks up visitor features in a feature store, and answers live.</p>
+        <div class="kpis"><div class="kpi"><b>1,000</b><span>requests per second</span></div><div class="kpi"><b>2</b><span>surfaces: app and website</span></div></div>
+        <div class="dec"><b>Key decisions</b><p>One serving API on GKE for both app and website. Vector search for retrieving deals and a feature store for visitor features, both in the request path, with BigQuery as the data source.</p></div>
+        <button class="more" type="button" data-cs="deals">Read the full case study <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </div>
       <div class="dia">
-        <div class="dhead"><div class="seg" role="group" aria-label="Show request path"><button type="button" data-route="primary" aria-pressed="true">Primary path</button><button type="button" data-route="fallback" aria-pressed="false">Fallback path</button></div><small>Interactive architecture</small></div>
+        <div class="dhead"><div class="seg" role="group" aria-label="Show flow"><button type="button" data-route="request" aria-pressed="true">Request path</button><button type="button" data-route="data" aria-pressed="false">Data sources</button></div><small>Interactive architecture</small></div>
         <div id="featDia"></div>
       </div>
     </article>
@@ -587,12 +587,14 @@ const diagram=(spec,vert)=>{
   W=360;const rowGap=46;H=20+n*NH+(n-1)*rowGap+20;
   cols.forEach((c,i)=>{const k=c.length,NW=(W-40-(k-1)*12)/k;c.forEach((nd,j)=>pos[nd.id]={x:20+j*(NW+12),y:20+i*(NH+rowGap),w:NW,h:NH})});
  }
- for(let i=0;i<n-1;i++)cols[i].forEach(a=>cols[i+1].forEach(b=>{
-  const A=pos[a.id],B=pos[b.id];let d;
-  if(!vert){const x1=A.x+A.w,y1=A.y+A.h/2,x2=B.x-6,y2=B.y+B.h/2,mx=(x1+x2)/2;d=`M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`}
-  else{const x1=A.x+A.w/2,y1=A.y+A.h,x2=B.x+B.w/2,y2=B.y-6,my=(y1+y2)/2;d=`M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${y2}`}
-  edges.push(`<path class="eg" data-e="${a.id}-${b.id}" d="${d}" marker-end="url(#ah${spec.key})"/>`);
- }));
+ const ci={};cols.forEach((c,i)=>c.forEach(nd=>ci[nd.id]=i));
+ const E=spec.edges||cols.slice(0,-1).flatMap((c,i)=>c.flatMap(a=>cols[i+1].map(b=>[a.id,b.id])));
+ E.forEach(([a,b])=>{
+  const A=pos[a],B=pos[b],fw=ci[b]>ci[a];let d;
+  if(!vert){const x1=fw?A.x+A.w:A.x,y1=A.y+A.h/2,x2=fw?B.x-6:B.x+B.w+6,y2=B.y+B.h/2,mx=(x1+x2)/2;d=`M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`}
+  else{const x1=A.x+A.w/2,y1=fw?A.y+A.h:A.y,x2=B.x+B.w/2,y2=fw?B.y-6:B.y+B.h+6,my=(y1+y2)/2;d=`M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${y2}`}
+  edges.push(`<path class="eg" data-e="${a}-${b}" d="${d}" marker-end="url(#ah${spec.key})"/>`);
+ });
  const nodes=cols.flat().map(nd=>{const p=pos[nd.id],cx=p.x+p.w/2;
   return `<g class="nd" data-n="${nd.id}"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="16" fill="${tone[nd.tone||"cream"]}"/><text class="t" x="${cx}" y="${p.y+(nd.s?27:36)}" text-anchor="middle">${esc(nd.t)}</text>${nd.s?`<text class="s" x="${cx}" y="${p.y+46}" text-anchor="middle">${esc(nd.s)}</text>`:""}</g>`}).join("");
  return `<svg class="arch" viewBox="0 0 ${W} ${H}"${vert?' style="max-width:480px;margin:0 auto"':""} role="img" aria-label="${esc(spec.label)}"><defs><marker id="ah${spec.key}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="hd" d="M0 0L10 5L0 10z"/></marker></defs>${edges.join("")}${nodes}</svg>`;
@@ -601,9 +603,10 @@ const D={
  support:{key:"s",label:"Support classification architecture: support channels to a PII redaction API, then the classification service, then four Gemini calls as primary or an SLM on vLLM as backup, producing intent, brand, product and damage.",
   cols:[[{id:"ch",t:"Support channels",s:"free-text queries",tone:"sand"}],[{id:"pii",t:"PII redaction",s:"PII API",tone:"cream"}],[{id:"svc",t:"Classification",s:"service",tone:"cream"}],[{id:"gem",t:"Gemini × 4 calls",s:"primary · per field",tone:"lav"},{id:"slm",t:"SLM on vLLM",s:"fallback if > 4 s",tone:"sage"}],[{id:"out",t:"Structured output",s:"intent · brand · product · damage",tone:"rose"}]],
   routes:{primary:["ch-pii","pii-svc","svc-gem","gem-out"],fallback:["ch-pii","pii-svc","svc-slm","slm-out"]}},
- deals:{key:"d",label:"Deals recommender architecture: app and website call the deals API on GKE, which uses vector search and a feature store backed by BigQuery.",
-  cols:[[{id:"cl",t:"App and website",s:"visitor ID",tone:"sand"}],[{id:"api",t:"Deals API",s:"GKE · 1,000 rps",tone:"rose"}],[{id:"vs",t:"Vector search",s:"deal retrieval",tone:"lav"},{id:"fs",t:"Feature store",s:"visitor features",tone:"sage"}],[{id:"bq",t:"BigQuery",s:"source data",tone:"cream"}]],
-  routes:{all:["cl-api","api-vs","api-fs","vs-bq","fs-bq"]}},
+ deals:{key:"d",label:"Deals recommender architecture: the app and website call the deals API on GKE, which queries vector search for deals and a feature store for visitor features; BigQuery is the data source for both.",
+  cols:[[{id:"cl",t:"App and website",s:"visitor ID",tone:"sand"}],[{id:"api",t:"Deals API",s:"GKE · 1,000 rps",tone:"rose"}],[{id:"vs",t:"Vector search",s:"deal retrieval",tone:"lav"},{id:"fs",t:"Feature store",s:"visitor features",tone:"sage"}],[{id:"bq",t:"BigQuery",s:"data source",tone:"cream"}]],
+  edges:[["cl","api"],["api","vs"],["api","fs"],["bq","vs"],["bq","fs"]],
+  routes:{request:["cl-api","api-vs","api-fs"],data:["bq-vs","bq-fs"],all:["cl-api","api-vs","api-fs","bq-vs","bq-fs"]}},
  returns:{key:"r",label:"Returns pipeline architecture: return comments ingested into a Vertex AI Pipeline for inference and post-processing, with results in BigQuery.",
   cols:[[{id:"in",t:"Return comments",s:"ingestion",tone:"sand"}],[{id:"inf",t:"Inference",s:"data science models",tone:"lav"}],[{id:"post",t:"Post-processing",s:"Vertex AI Pipeline",tone:"sage"}],[{id:"bq",t:"BigQuery",s:"prediction results",tone:"rose"}]],
   routes:{all:["in-inf","inf-post","post-bq"]}},
@@ -620,14 +623,14 @@ const route=(host,spec,r)=>{
  s.querySelectorAll(".nd").forEach(g=>g.classList.toggle("off",!used.has(g.dataset.n)));
 };
 const mount=(host,spec,r)=>{const v=host.clientWidth<(spec.cols.length>4?1100:620);if(host.dataset.v!==String(v)||!host.firstChild){host.innerHTML=diagram(spec,v);host.dataset.v=String(v)}route(host,spec,r)};
-const fd=$("featDia");let fr="primary";
-const fRO=new ResizeObserver(()=>mount(fd,D.support,fr));fRO.observe(fd);
-document.querySelector(".seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;fr=b.dataset.route;document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));route(fd,D.support,fr)});
+const fd=$("featDia");let fr="request";
+const fRO=new ResizeObserver(()=>mount(fd,D.deals,fr));fRO.observe(fd);
+document.querySelector(".seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;fr=b.dataset.route;document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));route(fd,D.deals,fr)});
 
 /* projects */
 const F=[["all","All"],["llm","LLMs & NLP"],["ops","MLOps & serving"],["rec","Search & recsys"],["cv","Vision"]];
 const P=[
- {id:"deals",c:"c7 xl",t:"sage",f:"rec",ic:"gift",co:"Best Buy · 2025–now",h:"Real-time deals recommender",p:"Every visitor to Best Buy's app and website should see deals chosen for them, served live.",ap:"Serving API on GKE that takes a visitor ID and returns personalised deals, using vector search and a feature store built on BigQuery data.",me:"Built and run the serving API.",m:[["1,000","requests per second"]],s:["GKE","Vector Search","Feature Store","BigQuery"],cs:"deals"},
+ {id:"support",c:"c7 xl",t:"rose",f:"llm",ic:"chat",co:"Best Buy · 2025–now",h:"LLM classification for customer support",p:"Free-text customer queries from support channels need structure before they can be handled, without exposing personal information.",ap:"A PII API redacts personal information, then four focused Gemini calls extract intent, brand, product and damage type. If Gemini takes longer than 4 seconds, a self-hosted SLM takes over.",me:"Classification system and the SLM fallback.",m:[["50–60k","queries a day"],["4 s","fallback timeout"]],s:["Gemini","PII API","vLLM","GCP"],cs:"support"},
  {id:"slm",c:"c5",t:"lav",f:"ops",ic:"chip",co:"Best Buy · 2025–now",h:"Self-hosted SLM serving with vLLM",p:"The support classifier needed a fallback for when the primary model doesn't respond within 4 seconds.",ap:"A small language model served with vLLM on an NVIDIA L4 GPU. Requests fall back to it whenever Gemini takes longer than 4 seconds.",m:[["5 RPS","on one L4 GPU"]],s:["vLLM","SLM","NVIDIA L4"],cs:"support"},
  {id:"ner",c:"c4",t:"sand",f:"llm",ic:"tag",co:"Best Buy · 2025–now",h:"NER retraining pipeline and SLM training",p:"Entity extraction must keep up with new data without manual retraining.",ap:"An automated retraining pipeline for the NER model, plus a small language model trained for NER.",s:["NER","SLM training","ML pipelines"]},
  {id:"liveness",c:"c4",t:"rose",f:"cv",ic:"face",co:"Future Generali · 2022–23",h:"Video KYC liveness detection",p:"Video KYC must confirm the customer is really there, not a photo held up to the camera.",ap:"A real-time DeepPixBis model in PyTorch that separates genuine video from spoof attempts.",m:[["~99%","accuracy in evaluation"]],s:["PyTorch","DeepPixBis"],cs:"liveness"},
