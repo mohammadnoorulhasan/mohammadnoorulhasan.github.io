@@ -198,6 +198,10 @@ header.nav{position:sticky;top:14px;z-index:50;padding:0 max(4vw,16px)}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:22px}
 .kpi{padding:16px;border-radius:16px;background:color-mix(in srgb,var(--cream) 82%,transparent);border:1px solid var(--edge)}
 .kpi b{display:block;font:800 clamp(26px,2.6vw,34px)/1 var(--h);letter-spacing:-.04em;white-space:nowrap}
+.kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.k3 .kpi{padding:14px}
+.k3 .kpi b{font-size:clamp(22px,2.1vw,28px)}
+@media(max-width:560px){.kpis.k3{gap:8px}.k3 .kpi{padding:12px 10px}.k3 .kpi b{font-size:19px}}
 .kpi span{display:block;font:500 12px var(--m);color:var(--soft);margin-top:8px}
 .dec{margin-top:18px;padding:16px 18px;border-left:2px solid var(--terra);background:color-mix(in srgb,var(--cream) 60%,transparent);border-radius:0 14px 14px 0}
 .dec b{font:700 14.5px var(--h);display:block}
@@ -490,11 +494,11 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
         <div>
           <span class="lbl">Featured case study · Best Buy</span>
           <h2>Real-time deals <em>recommender</em></h2>
-          <p style="color:var(--soft);margin-top:14px">Every visitor to Best Buy's app and website sees deals chosen for them. A FastAPI service on GKE pulls user features and embeddings in parallel, retrieves candidate deals with Vertex AI Vector Search, and re-ranks them with a deep learning model.</p>
+          <p style="color:var(--soft);margin-top:14px">Powers the deals section on the home page of Best Buy's app and website, personalised for each visitor ID or user token. A FastAPI service on GKE pulls user features and precomputed embeddings in parallel, retrieves candidates with Vertex AI Vector Search, and re-ranks them with a deep learning model. I optimised, deployed and run it in production.</p>
         </div>
         <div>
-          <div class="kpis"><div class="kpi"><b>1,000</b><span>requests per second</span></div><div class="kpi"><b>4</b><span>stage predict pipeline</span></div></div>
-          <div class="dec"><b>Key decisions</b><p>Pull user features and embeddings with parallel async calls. Retrieve candidates with Vertex AI Vector Search, then re-rank them with a deep learning model. Serve the app and website from one FastAPI service on GKE.</p></div>
+          <div class="kpis k3"><div class="kpi"><b>1,000+</b><span>rps at peak</span></div><div class="kpi"><b>&lt;500ms</b><span>p95 latency</span></div><div class="kpi"><b>5</b><span>CPU pods on GKE</span></div></div>
+          <div class="dec"><b>Key decisions</b><p>Precompute embeddings in batch every 30 minutes and pull them with parallel async calls. Retrieve candidates, then re-rank. Fall back to default deals on any failure. Ship through Cloud Build and Argo CD.</p></div>
           <button class="more" type="button" data-cs="deals">Read the full case study <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </div>
       </div>
@@ -701,19 +705,19 @@ const route=(host,spec,r)=>{
 const mount=(host,spec,r)=>{const v=host.clientWidth<(spec.cols.length>4?1100:620);if(host.dataset.v!==String(v)||!host.firstChild){host.innerHTML=diagram(spec,v);host.dataset.v=String(v)}route(host,spec,r)};
 const TRACE={in:[["App and website","visitor ID"],["POST /v1/predict","FastAPI on GKE","api"],["Request queue","predict"]],
  steps:[
-  ["Get user features","",{lbl:"Parallel async calls",c:[["User features","feature store","sage"],["Customer embedding","","lav"],["Recently viewed embedding","","lav"],"→",["Tower embeddings","computed","rose"]]}],
-  ["Retrieve candidate deals","Nearest-neighbour search",{lbl:"Calls",c:[["Vertex AI Vector Search","find neighbors","sage"]]}],
+  ["Get user features","Embeddings precomputed in batch every 30 minutes",{lbl:"Parallel async calls",c:[["User features","Vertex AI Feature Store","sage"],["Customer embedding","","lav"],["Recently viewed embedding","","lav"],"→",["Tower embeddings","two-tower model","rose"]]}],
+  ["Retrieve candidate deals","Nearest-neighbour search over ~45k items",{lbl:"Calls",c:[["Vertex AI Vector Search","find neighbors","sage"]]}],
   ["Re-rank deals","Deep learning ranking model",null],
-  ["Return deals","Merge BSIN and format the response",null]
+  ["Return deals","Map SKUs to BSINs; default deals if anything fails",null]
  ]};
 const tone2={sage:"var(--sage)",lav:"var(--lav)",rose:"var(--rose)",sand:"var(--sand)"};
 const traceHTML=()=>`<div class="tin" aria-label="Request entry">${TRACE.in.map(([a,b,c])=>`<div class="tn ${c||""}">${esc(a)}<small>${esc(b)}</small></div>`).join('<i aria-hidden="true">→</i>')}</div>
 <ol class="steps">${TRACE.steps.map(([t,d,x],i)=>`<li class="st"><span class="n" aria-hidden="true"></span><div class="b"><small class="sl">Stage ${i+1}</small><b>${esc(t)}</b>${d?`<p>${esc(d)}</p>`:""}${x?`<div class="calls"><small>${esc(x.lbl)}</small>${x.c.map(c=>typeof c==="string"?`<i aria-hidden="true">${c}</i>`:`<span class="call" style="background:${tone2[c[2]]}">${esc(c[0])}${c[1]?`<em>${esc(c[1])}</em>`:""}</span>`).join("")}</div>`:""}</div></li>`).join("")}</ol>`;
 const STG=[
- {d:"The app or website calls the FastAPI service with a visitor ID. Three lookups run in parallel as async calls: user features from the feature store, the customer embedding and the recently viewed embedding. Tower embeddings are then computed inside the service.",e:["in","fs","ce","rv"],v:["fs","ce","rv"]},
- {d:"Vertex AI Vector Search finds the deals nearest to the computed embeddings (find neighbors), producing a set of candidate deals.",e:["vs"],v:["vs"]},
- {d:"A deep learning model re-ranks the candidate deals for this visitor.",v:["dl"]},
- {d:"Results are merged on BSIN, formatted, and returned to the app and website as personalised deals.",e:["out"]}
+ {d:"The app or website calls the FastAPI service with a visitor ID or user token. Three lookups run in parallel as async calls: user features from Vertex AI Feature Store, plus the customer and recently viewed embeddings, which are precomputed in batch every 30 minutes. Tower embeddings from the two-tower model are then computed inside the service.",e:["in","fs","ce","rv"],v:["fs","ce","rv"]},
+ {d:"Vertex AI Vector Search finds the nearest items among roughly 45,000 indexed items (find neighbors) and returns candidate SKUs.",e:["vs"],v:["vs"]},
+ {d:"A deep learning model re-ranks the candidates for this visitor.",v:["dl"]},
+ {d:"SKUs are mapped to their BSINs (Brand Standard Identification Numbers) and the deals go back to the home page deals section. If any lookup fails, the service returns default deals instead.",e:["out"]}
 ];
 const archSVG=()=>{
  const sx=222,sw=340,sy=140,sh=76,gp=22,Y=i=>sy+i*(sh+gp),cy=i=>Y(i)+sh/2;
@@ -727,25 +731,28 @@ const archSVG=()=>{
   helm:'<path d="M0 -12 10 -6v12L0 12-10 6V-6Z"/><circle r="3.5"/>',
   brain:'<path d="M-2 -11a5 5 0 0 0-7 4 5 5 0 0 0-2 8 5 5 0 0 0 5 7h4Z"/><path d="M2 -11a5 5 0 0 1 7 4 5 5 0 0 1 2 8 5 5 0 0 1-5 7H2Z"/>',
   feat:'<path d="M-10 -8h20M-10 0h14M-10 8h8"/>',
-  out:'<path d="M-9 0h16M2 -6l6 6-6 6"/>'
+  out:'<path d="M-9 0h16M2 -6l6 6-6 6"/>',
+  gauge2:'<path d="M-11 5a11 11 0 1 1 22 0"/><path d="m0 5 5-6"/>',
+  ship:'<path d="M-10 4h20l-3 6h-14Z"/><path d="M-6 4v-8h12v8M0 -4v-6"/>'
  };
  const I=(k,x,y)=>`<g class="ico" transform="translate(${x} ${y})">${ic[k]}</g>`;
  const card=(id,x,y,w,h,icon,t,sub)=>`<g class="svc" data-v="${id}"><rect class="card" x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/>${I(icon,x+24,y+h/2)}<text class="t" x="${x+48}" y="${y+h/2-3}">${t}</text><text class="s" x="${x+48}" y="${y+h/2+14}">${sub}</text></g>`;
  const E=(id,d)=>`<path class="e2" data-e="${id}" d="${d}" marker-end="url(#ah2)"/>`;
- const ST=[["feat","Get user features","3 parallel lookups"],["srch","Retrieve candidate deals","Vertex AI Vector Search"],["brain","Re-rank deals","deep learning model"],["out","Return deals","merge BSIN · format response"]];
+ const ST=[["feat","Get user features","3 parallel lookups"],["srch","Retrieve candidate deals","Vertex AI Vector Search"],["brain","Re-rank deals","deep learning model"],["out","Return deals","SKU → BSIN · default deals on failure"]];
  let o=`<svg class="arch2" viewBox="0 0 1000 540" role="img" aria-label="Deals recommender architecture. Clients call a FastAPI service on GKE. Stage 1 pulls user features, the customer embedding and the recently viewed embedding in parallel and computes tower embeddings. Stage 2 retrieves candidate deals from Vertex AI Vector Search. Stage 3 re-ranks them with a deep learning model. Stage 4 merges on BSIN and returns deals to the clients."><defs><marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="hd" d="M0 0L10 5L0 10z"/></marker></defs>`;
  o+=`<rect class="zone" x="16" y="150" width="152" height="250" rx="22" style="fill:var(--sand)"/><text class="z" x="34" y="178">CLIENTS</text>`;
  o+=`<rect class="card" x="32" y="194" width="120" height="84" rx="14"/>${I("phone",92,222)}<text class="t" x="92" y="262" text-anchor="middle">App</text>`;
  o+=`<rect class="card" x="32" y="292" width="120" height="84" rx="14"/>${I("web",92,320)}<text class="t" x="92" y="360" text-anchor="middle">Website</text>`;
- o+=`<text class="s" x="22" y="136">visitor ID →</text><text class="s" x="22" y="430">← personalised deals</text>`;
- o+=`<rect class="zone" x="198" y="16" width="496" height="510" rx="26" style="fill:color-mix(in srgb,var(--lav) 60%,transparent)"/>${I("helm",230,34)}<text class="z" x="250" y="38">GKE CLUSTER</text>`;
- o+=`<rect x="222" y="52" width="448" height="62" rx="16" style="fill:var(--rose)" stroke="var(--edge)"/><text class="t" x="244" y="79">POST /v1/predict</text><text class="s" x="244" y="99">FastAPI service · request queue → predict</text>`;
+ o+=`<text class="s" x="22" y="136">visitor ID / token →</text><text class="s" x="22" y="430">← personalised deals</text>`;
+ o+=`<rect class="zone" x="198" y="16" width="496" height="510" rx="26" style="fill:color-mix(in srgb,var(--lav) 60%,transparent)"/>${I("helm",230,34)}<text class="z" x="250" y="38">GKE CLUSTER · 5 PODS × 1 vCPU</text>`;
+ o+=`<rect x="222" y="52" width="448" height="62" rx="16" style="fill:var(--rose)" stroke="var(--edge)"/><text class="t" x="244" y="79">POST /v1/predict</text><text class="s" x="244" y="99">FastAPI · p95 &lt; 500 ms · queue → predict</text>`;
  o+=`<path class="link" d="M${sx+sw/2} 114V${Y(0)-4}" marker-end="url(#ah2)"/>`;
  for(let i=0;i<3;i++)o+=`<path class="link" d="M${sx+sw/2} ${Y(i)+sh}V${Y(i+1)-4}" marker-end="url(#ah2)"/>`;
  o+=ST.map(([k,n,sub],i)=>`<g class="stg" data-i="${i}" tabindex="0" role="button" aria-label="Stage ${i+1}: ${n}"><rect class="bx" x="${sx}" y="${Y(i)}" width="${sw}" height="${sh}" rx="16"/><rect class="badge" x="${sx+14}" y="${Y(i)+18}" width="40" height="40" rx="12"/>${I(k,sx+34,Y(i)+38)}<text class="sl" x="${sx+68}" y="${Y(i)+25}">STAGE ${i+1}</text><text class="t" x="${sx+68}" y="${Y(i)+46}">${n}</text><text class="s" x="${sx+68}" y="${Y(i)+63}">${sub}</text>${i===0?`<rect class="chip" x="${sx+sw-128}" y="${Y(i)+23}" width="116" height="30" rx="10"/><text class="chipt" x="${sx+sw-70}" y="${Y(i)+42}" text-anchor="middle">→ Tower embeds</text>`:""}</g>`).join("");
  o+=`<rect class="zone" x="716" y="16" width="268" height="510" rx="26" style="fill:color-mix(in srgb,var(--sage) 75%,transparent)"/><text class="z" x="736" y="38">GOOGLE CLOUD SERVICES</text>`;
  const fsY=cy(0)-90,ceY=cy(0)-27,rvY=cy(0)+36;
- o+=card("fs",736,fsY,228,54,"db","Feature store","user features")+card("ce",736,ceY,228,54,"vec","Customer embedding","async lookup")+card("rv",736,rvY,228,54,"hist","Recently viewed","embedding · async lookup")+card("vs",736,cy(1)-27+28,228,54,"srch","Vertex AI Vector Search","find neighbors");
+ o+=card("fs",736,fsY,228,54,"db","Vertex AI Feature Store","user features")+card("ce",736,ceY,228,54,"vec","Customer embedding","batch · every 30 min")+card("rv",736,rvY,228,54,"hist","Recently viewed","embedding · every 30 min")+card("vs",736,cy(1)-27+28,228,54,"srch","Vertex AI Vector Search","~45k items · top-K");
+ o+=`<text class="z" x="736" y="372">PLATFORM</text>`+card("obs",736,384,228,54,"gauge2","OpenTelemetry","Grafana · GCP Monitoring")+card("cd",736,448,228,54,"ship","Cloud Build → Argo CD","CI/CD · GitOps");
  o+=E("in","M168 250C196 250 196 83 220 83");
  o+=[["fs",fsY+27],["ce",ceY+27],["rv",rvY+27]].map(([k,y])=>E(k,`M${sx+sw} ${cy(0)}C650 ${cy(0)} 650 ${y} 732 ${y}`)).join("");
  o+=E("vs",`M${sx+sw} ${cy(1)}C650 ${cy(1)} 650 ${cy(1)+28} 732 ${cy(1)+28}`)+`<text class="s" x="580" y="${cy(1)-10}">query</text>`;
@@ -823,14 +830,15 @@ $("flt").addEventListener("click",e=>{
 
 /* case studies */
 const CS={
- deals:{k:"Best Buy · 2025–now",tone:"sage",h:"Real-time deals recommender",l:"A personalised deals API serving Best Buy's app and website.",
-  meta:[["Company","Best Buy"],["Period","2025 – now"],["Role","Built and run the serving API"],["Stack","FastAPI · GKE · Vertex AI Vector Search · Feature Store"]],
-  ctx:"Best Buy shows deals across its app and website. Each visitor should see deals relevant to them, and the service has to keep up with live traffic from both.",
-  req:["Personalised per visitor ID","One API for both app and website","Sustained throughput of 1,000 requests per second"],
-  ch:["Serving personalised results for every visitor at 1,000 requests per second","Several feature and embedding lookups on every request"],
-  dec:["Pull user features, the customer embedding and the recently viewed embedding with parallel async calls","Two stages for relevance: retrieve candidate deals with Vertex AI Vector Search, then re-rank them with a deep learning model","One FastAPI service on GKE for both app and website"],
-  impl:["Built the FastAPI serving API that returns personalised deals for each visitor ID","Implemented the predict pipeline and its parallel feature and embedding lookups","Integrated Vertex AI Vector Search for candidate retrieval and the deep learning re-ranking step","Host and operate the service on GKE"],
-  res:[["1,000","requests per second"]]},
+ deals:{k:"Best Buy · 2025–now",tone:"sage",h:"Real-time deals recommender",l:"Personalised deals for the home page of Best Buy's app and website, served under 500 ms.",
+  meta:[["Company","Best Buy"],["Period","2025 – now"],["Role","API optimisation, deployment, support, monitoring"],["Stack","FastAPI · GKE · Vertex AI Vector Search & Feature Store · Argo CD"]],
+  ctx:"The home page of Best Buy's app and website has a deals section, personalised for each visitor ID or user token. Recommendations come from a two-tower model trained by the data science team and retrained ad hoc. The serving API has to stay fast at peak-season traffic.",
+  req:["Personalised per visitor ID or user token","One API for both app and website","p95 latency under 500 ms","Over 1,000 requests per second at peak season"],
+  ch:["Keeping p95 latency under 500 ms at peak traffic","A CPU-bound endpoint on small pods: 1 vCPU each, memory steady at about half of 3 GB","Several feature and embedding lookups on every request"],
+  dec:["Precompute customer and recently viewed embeddings in batch every 30 minutes","Pull user features and both embeddings with parallel async calls","Retrieve candidates from Vertex AI Vector Search (about 45k items), then re-rank with a deep learning model","Return default deals whenever a lookup or retrieval fails","Map SKUs to BSINs before responding","Deploy with Cloud Build and Argo CD (GitOps)"],
+  impl:["Optimised the FastAPI serving API to keep p95 under 500 ms","Load-tested it with my own Rust load-testing tool, ahead of peak season","Deployed it on GKE through Cloud Build and Argo CD","Set up monitoring with OpenTelemetry, Grafana and Cloud Monitoring, and support it in production"],
+  rel:["Default deals returned if any dependency fails","OpenTelemetry traces with Grafana and Cloud Monitoring dashboards","5 pods on GKE with 1 vCPU and 3 GB memory each"],
+  res:[["1,000+","requests per second at peak"],["< 500 ms","p95 latency"],["~45k","items in the vector index"],["30 min","embedding refresh"]]},
  support:{k:"Best Buy · 2025–now",tone:"rose",h:"LLM classification for customer support",l:"Gemini-based classification with a self-hosted SLM fallback.",
   meta:[["Company","Best Buy"],["Period","2025 – now"],["Role","Classification system and SLM backup"],["Stack","PII API · Gemini · vLLM · NVIDIA L4"]],
   ctx:"Customer queries arrive as free text from support channels, 50–60 thousand a day. Each needs its intent, brand, product and damage type identified before it can be handled, and customer personal information must not reach the model.",
@@ -888,7 +896,7 @@ addEventListener("hashchange",fromHash);fromHash();
 
 /* experience */
 const JOBS=[
- {y:"2025",d:"Jul 2025 – Present",r:"Senior AI Engineer",c:"Best Buy",s:"Real-time ML serving, LLM systems and self-hosted model serving on Google Cloud.",b:["Deals recommender: FastAPI service on GKE with parallel feature and embedding lookups, Vertex AI Vector Search retrieval and deep learning re-ranking, at 1,000 requests per second","Gemini-based classification of 50–60k customer support queries a day, with PII redaction before any model call","SLM served with vLLM on an NVIDIA L4 GPU (5 RPS per GPU) as the fallback when Gemini exceeds 4 seconds","NER retraining pipeline and SLM training for NER","Contributed to search learning-to-rank evaluation tooling"],t:["GKE","Gemini","vLLM","Vector Search","Feature Store","BigQuery"],tone:"sage"},
+ {y:"2025",d:"Jul 2025 – Present",r:"Senior AI Engineer",c:"Best Buy",s:"Real-time ML serving, LLM systems and self-hosted model serving on Google Cloud.",b:["Deals recommender: optimised, deployed and run the FastAPI service on GKE (Vector Search retrieval, deep learning re-ranking), p95 under 500 ms at 1,000+ requests per second","Gemini-based classification of 50–60k customer support queries a day, with PII redaction before any model call","SLM served with vLLM on an NVIDIA L4 GPU (5 RPS per GPU) as the fallback when Gemini exceeds 4 seconds","NER retraining pipeline and SLM training for NER","Contributed to search learning-to-rank evaluation tooling"],t:["GKE","Gemini","vLLM","Vector Search","Feature Store","BigQuery"],tone:"sage"},
  {y:"2023",d:"Oct 2023 – Jun 2025",r:"Senior AI Engineer",c:"Wipro",cl:"client: Best Buy",s:"Production MLOps on GCP with Vertex AI Pipelines and BigQuery.",b:["Returns comment classification and push notification targeting pipelines","Reusable pipeline components that standardised ML inference across use cases","Redis in the product search workflow for faster SKU retrieval"],t:["Vertex AI Pipelines","BigQuery","Redis","Python"],tone:"lav"},
  {y:"2022",d:"Apr 2022 – Oct 2023",r:"Senior Associate, AI Developer",c:"Future Generali India Life Insurance",s:"Insurance AI from business requirement to deployed solution, across computer vision, OCR and NLP.",b:["Liveness detection for video KYC, about 99% accuracy in evaluation","Aadhaar masking with VGG19 and OCR","AML profile scanning against UN and regulatory lists with fuzzy matching"],t:["PyTorch","TensorFlow","Keras","OCR"],tone:"rose"},
  {y:"2019",d:"Jul 2019 – Apr 2022",r:"System Engineer",c:"Tata Consultancy Services",s:"AI automation with Python and Keras, focused on computer vision, image processing and OCR.",b:["License plate recognition with YOLO and OCR for automated parking tokens","Full lifecycle: data preparation, model development, testing and integration"],t:["Python","Keras","YOLO","OCR"],tone:"sand"}
