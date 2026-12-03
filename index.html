@@ -222,6 +222,30 @@ header.nav{position:sticky;top:14px;z-index:50;padding:0 max(4vw,16px)}
 .arch .hd{fill:var(--faint)}
 @keyframes flow{to{stroke-dashoffset:-22}}
 
+/* trace pipeline diagram */
+.trace{display:grid;gap:14px}
+.tin{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tin i{font-style:normal;color:var(--faint)}
+.tn{padding:9px 12px;border-radius:14px;background:var(--cream);border:1px solid var(--line);font:700 14px/1.25 var(--h)}
+.tn small{display:block;font:500 11.5px var(--m);color:var(--soft);margin-top:2px}
+.tn.api{background:var(--rose)}
+.steps{list-style:none;margin:0;padding:0;position:relative;display:grid;gap:8px}
+.steps:before{content:"";position:absolute;left:17px;top:18px;bottom:18px;border-left:1.5px dashed color-mix(in srgb,var(--terra) 70%,transparent)}
+.steps:after{content:"";position:absolute;left:13px;top:14px;width:10px;height:10px;border-radius:50%;background:var(--terra);box-shadow:0 0 0 4px color-mix(in srgb,var(--terra) 25%,transparent);animation:travel 5s ease-in-out infinite}
+@keyframes travel{0%{top:14px;opacity:0}8%{opacity:1}92%{opacity:1}100%{top:calc(100% - 24px);opacity:0}}
+.st{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start}
+.st .n{position:relative;z-index:1;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--cream);border:1px solid var(--line);font:500 12px var(--m);color:var(--terraInk);transition:background .25s,color .25s}
+.st .b{padding:9px 14px;border-radius:14px;background:color-mix(in srgb,var(--cream) 65%,transparent);border:1px solid var(--edge);transition:background .25s,box-shadow .25s,transform .25s}
+.st:hover .b{background:var(--cream);box-shadow:var(--shadow);transform:translateX(3px)}
+.st:hover .n{background:var(--btn);color:var(--btnInk)}
+.st b{font:700 15px var(--h)}
+.st p{font-size:14px;color:var(--soft);margin-top:2px}
+.calls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.calls>small{font:500 11px var(--m);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);width:100%}
+.call{font:600 13px var(--h);padding:6px 10px;border-radius:10px;border:1px solid var(--edge)}
+.call em{font:500 11.5px var(--m);font-style:normal;color:var(--soft);margin-left:6px}
+.calls i{font-style:normal;color:var(--faint);font-size:13px}
+
 /* projects */
 .flt{display:flex;gap:8px;flex-wrap:wrap}
 .flt button{font:600 14px var(--h);min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--cream);color:var(--soft);cursor:pointer;transition:background .2s,color .2s}
@@ -414,14 +438,14 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
       <div class="intro">
         <span class="lbl">Featured case study · Best Buy</span>
         <h2>Real-time deals <em>recommender</em></h2>
-        <p>Every visitor to Best Buy's app and website sees deals chosen for them. A serving API on GKE takes the visitor ID, retrieves relevant deals with vector search, looks up visitor features in a feature store, and answers live.</p>
-        <div class="kpis"><div class="kpi"><b>1,000</b><span>requests per second</span></div><div class="kpi"><b>2</b><span>surfaces: app and website</span></div></div>
-        <div class="dec"><b>Key decisions</b><p>One serving API on GKE for both app and website. Vector search for retrieving deals and a feature store for visitor features, both in the request path, with BigQuery as the data source.</p></div>
+        <p>Every visitor to Best Buy's app and website sees deals chosen for them. A FastAPI service on GKE runs a six-stage predict pipeline: user features and embeddings are pulled in parallel, tower embeddings are computed, and Vertex AI Vector Search finds the nearest deals.</p>
+        <div class="kpis"><div class="kpi"><b>1,000</b><span>requests per second</span></div><div class="kpi"><b>6</b><span>stage predict pipeline</span></div></div>
+        <div class="dec"><b>Key decisions</b><p>Pull user features and embeddings with parallel async calls instead of one after another. Retrieve deals by nearest-neighbour search on Vertex AI Vector Search. Serve the app and website from one FastAPI service on GKE.</p></div>
         <button class="more" type="button" data-cs="deals">Read the full case study <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </div>
       <div class="dia">
-        <div class="dhead"><div class="seg" role="group" aria-label="Show flow"><button type="button" data-route="request" aria-pressed="true">Request path</button><button type="button" data-route="data" aria-pressed="false">Data sources</button></div><small>Interactive architecture</small></div>
-        <div id="featDia"></div>
+        <div class="dhead" style="margin-bottom:12px"><span class="lbl">Request lifecycle</span><small>Hover a stage</small></div>
+        <div id="featDia" class="trace"></div>
       </div>
     </article>
   </div>
@@ -623,9 +647,19 @@ const route=(host,spec,r)=>{
  s.querySelectorAll(".nd").forEach(g=>g.classList.toggle("off",!used.has(g.dataset.n)));
 };
 const mount=(host,spec,r)=>{const v=host.clientWidth<(spec.cols.length>4?1100:620);if(host.dataset.v!==String(v)||!host.firstChild){host.innerHTML=diagram(spec,v);host.dataset.v=String(v)}route(host,spec,r)};
-const fd=$("featDia");let fr="request";
-const fRO=new ResizeObserver(()=>mount(fd,D.deals,fr));fRO.observe(fd);
-document.querySelector(".seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;fr=b.dataset.route;document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));route(fd,D.deals,fr)});
+const TRACE={in:[["App and website","visitor ID"],["POST /v1/predict","FastAPI on GKE","api"],["Request queue","predict"]],
+ steps:[
+  ["Format request","",null],
+  ["Get user features","",{lbl:"Parallel async calls",c:[["User features","feature store","sage"],["Customer embedding","","lav"],["RV embedding","","lav"],"→",["Tower embeddings","computed","rose"]]}],
+  ["Get deal ranks","",null],
+  ["Rank deals","Nearest-neighbour retrieval of deals",{lbl:"Calls",c:[["Vertex AI Vector Search","find neighbors","sage"]]}],
+  ["Merge BSIN","",null],
+  ["Format response","Personalised deals back to the app and website",null]
+ ]};
+const tone2={sage:"var(--sage)",lav:"var(--lav)",rose:"var(--rose)",sand:"var(--sand)"};
+const traceHTML=()=>`<div class="tin" aria-label="Request entry">${TRACE.in.map(([a,b,c])=>`<div class="tn ${c||""}">${esc(a)}<small>${esc(b)}</small></div>`).join('<i aria-hidden="true">→</i>')}</div>
+<ol class="steps">${TRACE.steps.map(([t,d,x],i)=>`<li class="st"><span class="n">${String(i+1).padStart(2,"0")}</span><div class="b"><b>${esc(t)}</b>${d?`<p>${esc(d)}</p>`:""}${x?`<div class="calls"><small>${esc(x.lbl)}</small>${x.c.map(c=>typeof c==="string"?`<i aria-hidden="true">${c}</i>`:`<span class="call" style="background:${tone2[c[2]]}">${esc(c[0])}${c[1]?`<em>${esc(c[1])}</em>`:""}</span>`).join("")}</div>`:""}</div></li>`).join("")}</ol>`;
+$("featDia").innerHTML=traceHTML();
 
 /* projects */
 const F=[["all","All"],["llm","LLMs & NLP"],["ops","MLOps & serving"],["rec","Search & recsys"],["cv","Vision"]];
@@ -668,12 +702,12 @@ $("flt").addEventListener("click",e=>{
 /* case studies */
 const CS={
  deals:{k:"Best Buy · 2025–now",tone:"sage",h:"Real-time deals recommender",l:"A personalised deals API serving Best Buy's app and website.",
-  meta:[["Company","Best Buy"],["Period","2025 – now"],["Role","Built and run the serving API"],["Stack","GKE · Vector Search · Feature Store · BigQuery"]],
+  meta:[["Company","Best Buy"],["Period","2025 – now"],["Role","Built and run the serving API"],["Stack","FastAPI · GKE · Vertex AI Vector Search · Feature Store"]],
   ctx:"Best Buy shows deals across its app and website. Each visitor should see deals relevant to them, and the service has to keep up with live traffic from both.",
   req:["Personalised per visitor ID","One API for both app and website","Sustained throughput of 1,000 requests per second"],
-  ch:["Serving personalised results for every visitor at 1,000 requests per second"],
-  dec:["Combine vector search for retrieving deals with a feature store for visitor features, both built on BigQuery data","Run the serving API on GKE"],
-  impl:["Built the serving API that returns personalised deals for each visitor ID","Integrated vector search and the feature store into the request path","Host and operate the service on GKE"],
+  ch:["Serving personalised results for every visitor at 1,000 requests per second","Several feature and embedding lookups on every request"],
+  dec:["Pull user features, customer embedding and RV embedding with parallel async calls","Compute tower embeddings from those inputs, then retrieve deals by nearest-neighbour search on Vertex AI Vector Search","A six-stage predict pipeline: format request, get user features, get deal ranks, rank deals, merge BSIN, format response","One FastAPI service on GKE for both app and website"],
+  impl:["Built the FastAPI serving API that returns personalised deals for each visitor ID","Implemented the predict pipeline and its parallel feature and embedding lookups","Integrated Vertex AI Vector Search for deal retrieval","Host and operate the service on GKE"],
   res:[["1,000","requests per second"]]},
  support:{k:"Best Buy · 2025–now",tone:"rose",h:"LLM classification for customer support",l:"Gemini-based classification with a self-hosted SLM fallback.",
   meta:[["Company","Best Buy"],["Period","2025 – now"],["Role","Classification system and SLM backup"],["Stack","PII API · Gemini · vLLM · NVIDIA L4"]],
@@ -717,7 +751,8 @@ const openCS=k=>{
  dlg.scrollTop=0;
  const host=$("csDia"),spec=D[k],r=k==="support"?"primary":"all";
  if(csRO)csRO.disconnect();
- csRO=new ResizeObserver(()=>mount(host,spec,r));csRO.observe(host);
+ if(k==="deals"){host.classList.add("trace");host.innerHTML=traceHTML()}
+ else{csRO=new ResizeObserver(()=>mount(host,spec,r));csRO.observe(host)}
  if(location.hash!=="#case-"+k)history.replaceState(null,"","#case-"+k);
 };
 const closeCS=()=>{if(dlg.open)dlg.close()};
@@ -730,7 +765,7 @@ addEventListener("hashchange",fromHash);fromHash();
 
 /* experience */
 const JOBS=[
- {y:"2025",d:"Jul 2025 – Present",r:"Senior AI Engineer",c:"Best Buy",s:"Real-time ML serving, LLM systems and self-hosted model serving on Google Cloud.",b:["Deals recommender API on GKE with vector search and a feature store, at 1,000 requests per second","Gemini-based classification of 50–60k customer support queries a day, with PII redaction before any model call","SLM served with vLLM on an NVIDIA L4 GPU (5 RPS per GPU) as the fallback when Gemini exceeds 4 seconds","NER retraining pipeline and SLM training for NER","Contributed to search learning-to-rank evaluation tooling"],t:["GKE","Gemini","vLLM","Vector Search","Feature Store","BigQuery"],tone:"sage"},
+ {y:"2025",d:"Jul 2025 – Present",r:"Senior AI Engineer",c:"Best Buy",s:"Real-time ML serving, LLM systems and self-hosted model serving on Google Cloud.",b:["Deals recommender: FastAPI service on GKE with parallel feature and embedding lookups and Vertex AI Vector Search, at 1,000 requests per second","Gemini-based classification of 50–60k customer support queries a day, with PII redaction before any model call","SLM served with vLLM on an NVIDIA L4 GPU (5 RPS per GPU) as the fallback when Gemini exceeds 4 seconds","NER retraining pipeline and SLM training for NER","Contributed to search learning-to-rank evaluation tooling"],t:["GKE","Gemini","vLLM","Vector Search","Feature Store","BigQuery"],tone:"sage"},
  {y:"2023",d:"Oct 2023 – Jun 2025",r:"Senior AI Engineer",c:"Wipro",cl:"client: Best Buy",s:"Production MLOps on GCP with Vertex AI Pipelines and BigQuery.",b:["Returns comment classification and push notification targeting pipelines","Reusable pipeline components that standardised ML inference across use cases","Redis in the product search workflow for faster SKU retrieval"],t:["Vertex AI Pipelines","BigQuery","Redis","Python"],tone:"lav"},
  {y:"2022",d:"Apr 2022 – Oct 2023",r:"Senior Associate, AI Developer",c:"Future Generali India Life Insurance",s:"Insurance AI from business requirement to deployed solution, across computer vision, OCR and NLP.",b:["Liveness detection for video KYC, about 99% accuracy in evaluation","Aadhaar masking with VGG19 and OCR","AML profile scanning against UN and regulatory lists with fuzzy matching"],t:["PyTorch","TensorFlow","Keras","OCR"],tone:"rose"},
  {y:"2019",d:"Jul 2019 – Apr 2022",r:"System Engineer",c:"Tata Consultancy Services",s:"AI automation with Python and Keras, focused on computer vision, image processing and OCR.",b:["License plate recognition with YOLO and OCR for automated parking tokens","Full lifecycle: data preparation, model development, testing and integration"],t:["Python","Keras","YOLO","OCR"],tone:"sand"}
